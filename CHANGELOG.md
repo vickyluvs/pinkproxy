@@ -3,6 +3,11 @@
 Changes from the Developer Implementation Brief (October 17, 2026), one version per category.
 Each version is a git tag; roll back one category with `git revert <tag>`.
 
+## review-16 — Security hardening
+- Forms script: blocks spreadsheet formula injection (text starting with = + - @), caps email length, keeps checklist scores between 0 and 10, and limits the forms to 30 outgoing emails an hour across all addresses so they can't be used to spam strangers from the domain.
+- Security headers (_headers): Content-Security-Policy, no framing, nosniff, referrer policy, permissions policy, HSTS.
+- .assetsignore: stop publishing apps-script/, CHANGELOG.md and README.md on the live site.
+
 ## review-15 — Founder photo
 - Replaced the "VS" initials with Victoria's photo: round headshot on the homepage, portrait in the About founder card (round on mobile).
 - Founder photo added to the homepage structured data.

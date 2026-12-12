@@ -101,12 +101,17 @@ function doPost(e) {
     const email = String(data.email || '').trim().toLowerCase();
     const rawFirst = clean_(data.first_name).split(' ')[0];
     const firstName = rawFirst ? rawFirst.charAt(0).toUpperCase() + rawFirst.slice(1) : '';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json_({ success: false, message: 'Please enter a valid email address.' });
     }
     if (tooMany_('checklist', email, 3)) {
       return json_({ success: false, message: 'The checklist is already on its way. Please check your inbox.' });
     }
+    if (overHourlyCap_()) {
+      return json_({ success: false, message: 'We\'re getting a lot of requests right now. Please try again in an hour, or email info@thepinkproxy.com.' });
+    }
+    const n = Number(data.score);
+    data.score = (data.score === undefined || data.score === '' || !isFinite(n)) ? '' : Math.max(0, Math.min(10, Math.round(n)));
 
     const sheet = getSheet_();
     const isRepeat = sheet.getLastRow() > 1 &&
@@ -114,10 +119,10 @@ function doPost(e) {
 
     sheet.appendRow([
       new Date(),
-      firstName,
-      email,
-      data.score === undefined || data.score === '' ? '' : Number(data.score),
-      clean_(data.page),
+      sheetSafe_(firstName),
+      sheetSafe_(email),
+      data.score,
+      sheetSafe_(clean_(data.page)),
       isRepeat ? 'Repeat request' : 'New',
       'Subscribed'
     ]);
@@ -265,6 +270,28 @@ function testAuditReply() {
 }
 
 
+/**
+ * Cap on emails sent per hour across ALL addresses, so nobody can use the forms
+ * to flood strangers' inboxes from your domain (which would hurt deliverability).
+ */
+const HOURLY_SEND_CAP = 30;
+function overHourlyCap_() {
+  const cache = CacheService.getScriptCache();
+  const key = 'rl:all:' + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMddHH');
+  const n = Number(cache.get(key) || 0) + 1;
+  cache.put(key, String(n), 3700);
+  return n > HOURLY_SEND_CAP;
+}
+
+/**
+ * Stops "formula injection": text typed into a form that starts with = + - or @
+ * would otherwise run as a spreadsheet formula when it lands in the sheet.
+ */
+function sheetSafe_(v) {
+  if (typeof v !== 'string') return v;
+  return /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
+}
+
 /** Simple rate limit: at most `max` submissions per email per 10 minutes. */
 function tooMany_(kind, email, max) {
   const cache = CacheService.getScriptCache();
@@ -286,15 +313,19 @@ function handleAudit_(data) {
     message: String(data.message || '').trim().slice(0, 2000),
     page: clean_(data.page)
   };
-  if (!req.name || !req.business || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(req.email)) {
+  if (!req.name || !req.business || req.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(req.email)) {
     return json_({ success: false, message: 'Please fill in your name, business and a valid email.' });
   }
   if (tooMany_('audit', req.email, 3)) {
     return json_({ success: false, message: 'We already have your request. Please wait a few minutes before sending another.' });
   }
 
-  getAuditSheet_().appendRow([new Date(), req.name, req.business, req.email, req.team_size,
-    req.package, req.message, req.page, 'Auto-reply sent', '']);
+  if (overHourlyCap_()) {
+    return json_({ success: false, message: 'We\'re getting a lot of requests right now. Please email consult@thepinkproxy.com and we\'ll reply within one business day.' });
+  }
+
+  getAuditSheet_().appendRow([new Date(), sheetSafe_(req.name), sheetSafe_(req.business), sheetSafe_(req.email),
+    sheetSafe_(req.team_size), sheetSafe_(req.package), sheetSafe_(req.message), sheetSafe_(req.page), 'Auto-reply sent', '']);
 
   sendAuditReply_(req);
   if (CONFIG.AUDIT_NOTIFY_EMAIL) notifyAudit_(req);
@@ -401,7 +432,9 @@ function getAuditSheet_() {
 /** Adds the lead to the CRM tabs if crm.gs is installed. Never breaks the form. */
 function addToCrm_(kind, info) {
   try {
-    if (typeof crmAddLead_ === 'function') crmAddLead_(kind, info);
+    const safe = {};
+    Object.keys(info).forEach(function (k) { safe[k] = sheetSafe_(info[k]); });
+    if (typeof crmAddLead_ === 'function') crmAddLead_(kind, safe);
   } catch (err) {
     console.error('CRM update failed: ' + err);
   }

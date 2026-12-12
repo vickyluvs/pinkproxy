@@ -1,0 +1,5 @@
+# Files in the repo that should NOT be published on thepinkproxy.com
+apps-script
+CHANGELOG.md
+README.md
+.gitignore
