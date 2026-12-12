@@ -3,6 +3,11 @@
 Changes from the Developer Implementation Brief (October 17, 2026), one version per category.
 Each version is a git tag; roll back one category with `git revert <tag>`.
 
+## review-17 — Terms of Use and privacy notice update
+- New terms.html (Website Terms of Use): information-not-advice, no guarantees, client work under MSA/SOW, fair use of forms, content ownership, third-party services, liability limits, Maryland law.
+- Privacy notice: added Do Not Track / tracking statement, how we protect information, retention periods, response time for requests, where data is stored, children under 13. Updated date.
+- Footer: Terms of Use link on every page; Privacy Notice link added to the homepage footer. Sitemap updated.
+
 ## review-16 — Security hardening
 - Forms script: blocks spreadsheet formula injection (text starting with = + - @), caps email length, keeps checklist scores between 0 and 10, and limits the forms to 30 outgoing emails an hour across all addresses so they can't be used to spam strangers from the domain.
 - Security headers (_headers): Content-Security-Policy, no framing, nosniff, referrer policy, permissions policy, HSTS.
